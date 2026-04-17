@@ -1,31 +1,28 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 
-// ── Supabase connection ──
-// These are safe to expose — the anon key only allows reads via RLS policies
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL || "https://gedcvwwmiaxzduhzivzq.supabase.co",
   import.meta.env.VITE_SUPABASE_ANON_KEY || "YOUR_ANON_KEY_HERE"
 );
 
-// ── Filter options ──
 const THEMES = [
-  { id: "all", label: "All Themes", icon: "◈" },
-  { id: "photonics", label: "Photonics / CPO", icon: "◉" },
-  { id: "memory", label: "Memory / HBM", icon: "▣" },
-  { id: "neocloud", label: "Neoclouds", icon: "☁" },
-  { id: "connectivity", label: "Connectivity", icon: "⬡" },
-  { id: "energy", label: "Energy / Power", icon: "⚡" },
-  { id: "robotics", label: "Robotics / Defense", icon: "◎" },
-  { id: "materials", label: "Critical Materials", icon: "⬢" },
-  { id: "semiconductor", label: "Semiconductor Equip", icon: "◆" },
+  { id: "all", label: "All Themes" },
+  { id: "photonics", label: "Photonics / CPO" },
+  { id: "memory", label: "Memory / HBM" },
+  { id: "neocloud", label: "Neoclouds" },
+  { id: "connectivity", label: "Connectivity" },
+  { id: "energy", label: "Energy / Power" },
+  { id: "robotics", label: "Robotics / Defense" },
+  { id: "materials", label: "Critical Materials" },
+  { id: "semiconductor", label: "Semiconductor" },
 ];
 
 const SUPPLY_LAYERS = [
   { id: "all", label: "All Layers" },
-  { id: "upstream", label: "Upstream (Raw/Substrate)" },
-  { id: "midstream", label: "Midstream (Components)" },
-  { id: "downstream", label: "Downstream (Systems)" },
+  { id: "upstream", label: "Upstream" },
+  { id: "midstream", label: "Midstream" },
+  { id: "downstream", label: "Downstream" },
 ];
 
 const CAP_RANGES = [
@@ -44,7 +41,6 @@ const MARKETS = [
   { id: "asia", label: "Asia" },
 ];
 
-// Default supply chain when DB value is null (Plan B fallback)
 const DEFAULT_SUPPLY_CHAIN = [
   { name: "Upstream supplier", level: 0, highlight: false },
   { name: "Chokepoint company", level: 1, highlight: true },
@@ -52,50 +48,31 @@ const DEFAULT_SUPPLY_CHAIN = [
 ];
 
 const DEFAULT_VALUATION = {
-  currentPE: "—",
-  forwardPE: "—",
-  revGrowth: "—",
-  moat: "See thesis for details",
-  catalyst: "See thesis for details",
-  risk: "See thesis for details",
+  currentPE: "—", forwardPE: "—", revGrowth: "—",
+  moat: "See thesis", catalyst: "See thesis", risk: "See thesis",
 };
 
-// ── Components ──
+function convictionStyle(c) {
+  if (c === "HIGH") return { bg: "#dcfce7", text: "#166534", border: "#bbf7d0" };
+  if (c === "MEDIUM") return { bg: "#fef9c3", text: "#854d0e", border: "#fef08a" };
+  return { bg: "#ffedd5", text: "#9a3412", border: "#fed7aa" };
+}
+
+function scoreColor(s) {
+  if (s >= 90) return "#dc2626";
+  if (s >= 80) return "#ea580c";
+  if (s >= 70) return "#ca8a04";
+  return "#16a34a";
+}
 
 function ChokeBar({ score }) {
-  const color =
-    score >= 90 ? "#ff3b3b" : score >= 80 ? "#ff8c00" : score >= 70 ? "#ffd000" : "#4ade80";
+  const color = scoreColor(score);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <div
-        style={{
-          width: 100,
-          height: 6,
-          background: "#1a1a2e",
-          borderRadius: 3,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            width: `${score}%`,
-            height: "100%",
-            background: color,
-            borderRadius: 3,
-            transition: "width 1s ease",
-          }}
-        />
+      <div style={{ width: 80, height: 5, background: "#e5e7eb", borderRadius: 3, overflow: "hidden" }}>
+        <div style={{ width: `${score}%`, height: "100%", background: color, borderRadius: 3, transition: "width 0.8s ease" }} />
       </div>
-      <span
-        style={{
-          color,
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: 13,
-          fontWeight: 700,
-        }}
-      >
-        {score}
-      </span>
+      <span style={{ fontFamily: "var(--mono)", fontSize: 12, fontWeight: 700, color }}>{score}</span>
     </div>
   );
 }
@@ -103,47 +80,31 @@ function ChokeBar({ score }) {
 function SupplyChainFlow({ chain }) {
   if (!chain || chain.length === 0) return null;
   return (
-    <div style={{ padding: "16px 0" }}>
+    <div style={{ padding: "12px 0" }}>
       {chain.map((node, i) => (
-        <div key={i} style={{ display: "flex", alignItems: "center", marginBottom: 2 }}>
-          <div style={{ display: "flex", alignItems: "center", width: "100%" }}>
-            <div
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: "50%",
-                background: node.highlight ? "#ff3b3b" : "#2a2a4a",
-                border: node.highlight ? "2px solid #ff6b6b" : "2px solid #3a3a5a",
-                flexShrink: 0,
-                boxShadow: node.highlight ? "0 0 12px rgba(255,59,59,0.5)" : "none",
-              }}
-            />
-            <div
-              style={{
-                marginLeft: 12,
-                padding: "8px 14px",
-                background: node.highlight
-                  ? "rgba(255,59,59,0.08)"
-                  : "rgba(255,255,255,0.02)",
-                border: node.highlight
-                  ? "1px solid rgba(255,59,59,0.3)"
-                  : "1px solid rgba(255,255,255,0.05)",
-                borderRadius: 6,
-                flex: 1,
-              }}
-            >
-              <span
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11,
-                  color: node.highlight ? "#ff6b6b" : "#8888aa",
-                  letterSpacing: "0.02em",
-                }}
-              >
-                {node.highlight ? "⚠ " : ""}
-                {node.name}
-              </span>
-            </div>
+        <div key={i} style={{ display: "flex", alignItems: "stretch" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 24 }}>
+            <div style={{
+              width: 10, height: 10, borderRadius: "50%", flexShrink: 0, marginTop: 10,
+              background: node.highlight ? "#dc2626" : "#d1d5db",
+              border: node.highlight ? "2px solid #fca5a5" : "2px solid #e5e7eb",
+            }} />
+            {i < chain.length - 1 && (
+              <div style={{ width: 1.5, flex: 1, background: node.highlight ? "#fca5a5" : "#e5e7eb", minHeight: 8 }} />
+            )}
+          </div>
+          <div style={{
+            marginLeft: 10, padding: "7px 14px", marginBottom: 4, borderRadius: 6, flex: 1,
+            background: node.highlight ? "#fef2f2" : "#f9fafb",
+            border: node.highlight ? "1px solid #fecaca" : "1px solid #f3f4f6",
+          }}>
+            <span style={{
+              fontFamily: "var(--mono)", fontSize: 11.5,
+              color: node.highlight ? "#991b1b" : "#6b7280",
+              fontWeight: node.highlight ? 600 : 400,
+            }}>
+              {node.highlight ? "▸ " : ""}{node.name}
+            </span>
           </div>
         </div>
       ))}
@@ -152,206 +113,79 @@ function SupplyChainFlow({ chain }) {
 }
 
 function StockCard({ pick, expanded, onToggle }) {
-  const convictionColor =
-    pick.conviction === "HIGH"
-      ? "#4ade80"
-      : pick.conviction === "MEDIUM"
-      ? "#ffd000"
-      : "#ff8c00";
-
-  const supplyChain = pick.supplyChain || pick.supply_chain || DEFAULT_SUPPLY_CHAIN;
+  const conv = convictionStyle(pick.conviction);
+  const supplyChain = pick.supplyChain || DEFAULT_SUPPLY_CHAIN;
   const valuation = pick.valuation || DEFAULT_VALUATION;
+  const score = pick.chokeScore || 0;
 
   return (
-    <div
-      style={{
-        background: "linear-gradient(135deg, rgba(12,12,30,0.95), rgba(18,18,40,0.95))",
-        border: "1px solid rgba(255,255,255,0.06)",
-        borderRadius: 12,
-        overflow: "hidden",
-        transition: "all 0.3s ease",
-        cursor: "pointer",
-      }}
-      onClick={onToggle}
-    >
-      <div
-        style={{
-          padding: "20px 24px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          flexWrap: "wrap",
-          gap: 12,
-        }}
-      >
+    <div onClick={onToggle} style={{
+      background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden",
+      cursor: "pointer", transition: "box-shadow 0.2s",
+      boxShadow: expanded ? "0 4px 24px rgba(0,0,0,0.08)" : "0 1px 3px rgba(0,0,0,0.04)",
+    }}>
+      <div style={{ padding: "18px 22px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8, flexWrap: "wrap" }}>
-            <span
-              style={{
-                fontFamily: "'Space Mono', monospace",
-                fontSize: 22,
-                fontWeight: 700,
-                color: "#fff",
-                letterSpacing: "0.05em",
-              }}
-            >
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, flexWrap: "wrap" }}>
+            <span style={{ fontFamily: "var(--mono)", fontSize: 20, fontWeight: 700, color: "#111827" }}>
               ${pick.ticker}
             </span>
-            <span
-              style={{
-                fontSize: 11,
-                padding: "3px 10px",
-                borderRadius: 4,
-                background: `${convictionColor}15`,
-                color: convictionColor,
-                fontFamily: "'JetBrains Mono', monospace",
-                fontWeight: 600,
-                letterSpacing: "0.08em",
-              }}
-            >
-              {pick.conviction}
-            </span>
-            <span
-              style={{
-                fontSize: 10,
-                padding: "3px 8px",
-                borderRadius: 4,
-                background: "rgba(255,59,59,0.1)",
-                color: "#ff6b6b",
-                fontFamily: "'JetBrains Mono', monospace",
-              }}
-            >
-              CHOKE: {pick.chokeScore || pick.choke_score}
-            </span>
+            <span style={{
+              fontSize: 11, padding: "2px 9px", borderRadius: 4, fontFamily: "var(--mono)", fontWeight: 600,
+              background: conv.bg, color: conv.text, border: `1px solid ${conv.border}`,
+            }}>{pick.conviction}</span>
+            <span style={{
+              fontSize: 10, padding: "2px 7px", borderRadius: 4, fontFamily: "var(--mono)", fontWeight: 600,
+              background: "#fef2f2", color: scoreColor(score), border: "1px solid #fecaca",
+            }}>CHOKE {score}</span>
           </div>
-          <div
-            style={{
-              color: "#6a6a8a",
-              fontSize: 13,
-              fontFamily: "'DM Sans', sans-serif",
-              marginBottom: 8,
-            }}
-          >
-            {pick.name} · {pick.marketCap || pick.market_cap} · {pick.capLabel || pick.cap_label} Cap
+          <div style={{ color: "#6b7280", fontSize: 13 }}>
+            {pick.name} · {pick.marketCap} · {pick.capLabel} Cap
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {[pick.theme, pick.layer, (pick.market || "").toUpperCase()].map((tag, i) => (
-              <span
-                key={i}
-                style={{
-                  fontSize: 10,
-                  padding: "2px 8px",
-                  borderRadius: 3,
-                  background: "rgba(255,255,255,0.04)",
-                  color: "#5a5a7a",
-                  fontFamily: "'JetBrains Mono', monospace",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
-                }}
-              >
-                {tag}
-              </span>
+          <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+            {[pick.theme, pick.layer, (pick.market || "").toUpperCase()].filter(Boolean).map((tag, i) => (
+              <span key={i} style={{
+                fontSize: 10, padding: "2px 8px", borderRadius: 4, fontFamily: "var(--mono)",
+                background: "#f3f4f6", color: "#6b7280", border: "1px solid #e5e7eb",
+                textTransform: "uppercase", letterSpacing: "0.05em",
+              }}>{tag}</span>
             ))}
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-          <ChokeBar score={pick.chokeScore || pick.choke_score || 0} />
-          <span
-            style={{
-              fontSize: 10,
-              color: "#4a4a6a",
-              fontFamily: "'JetBrains Mono', monospace",
-            }}
-          >
-            Found {pick.dateFound || pick.date_found}
-          </span>
+          <ChokeBar score={score} />
+          <span style={{ fontSize: 11, color: "#9ca3af", fontFamily: "var(--mono)" }}>{pick.dateFound}</span>
         </div>
       </div>
 
-      <div
-        style={{
-          padding: "0 24px 16px",
-          color: "#8888aa",
-          fontSize: 13,
-          lineHeight: 1.6,
-          fontFamily: "'DM Sans', sans-serif",
-        }}
-      >
-        {expanded ? pick.thesis : (pick.thesis || "").slice(0, 150) + "..."}
+      <div style={{ padding: "0 22px 14px", color: "#4b5563", fontSize: 13.5, lineHeight: 1.65 }}>
+        {expanded ? pick.thesis : (pick.thesis || "").slice(0, 160) + "..."}
       </div>
 
       {expanded && (
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
-          {supplyChain && supplyChain.length > 0 && (
-            <div style={{ padding: "20px 24px" }}>
-              <div
-                style={{
-                  fontSize: 10,
-                  color: "#ff6b6b",
-                  fontFamily: "'JetBrains Mono', monospace",
-                  letterSpacing: "0.15em",
-                  textTransform: "uppercase",
-                  marginBottom: 12,
-                }}
-              >
-                ⛓ SUPPLY CHAIN POSITION
-              </div>
+        <div style={{ borderTop: "1px solid #f3f4f6" }}>
+          {supplyChain.length > 0 && (
+            <div style={{ padding: "18px 22px" }}>
+              <div style={{
+                fontSize: 11, color: "#dc2626", fontFamily: "var(--mono)",
+                letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8, fontWeight: 600,
+              }}>Supply chain position</div>
               <SupplyChainFlow chain={supplyChain} />
             </div>
           )}
-
-          <div style={{ padding: "0 24px 24px" }}>
-            <div
-              style={{
-                fontSize: 10,
-                color: "#4ade80",
-                fontFamily: "'JetBrains Mono', monospace",
-                letterSpacing: "0.15em",
-                textTransform: "uppercase",
-                marginBottom: 12,
-              }}
-            >
-              📊 VALUATION CASE
-            </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-                gap: 10,
-              }}
-            >
+          <div style={{ padding: "4px 22px 22px" }}>
+            <div style={{
+              fontSize: 11, color: "#16a34a", fontFamily: "var(--mono)",
+              letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 10, fontWeight: 600,
+            }}>Valuation case</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
               {Object.entries(valuation).map(([key, val]) => (
-                <div
-                  key={key}
-                  style={{
-                    padding: "12px 14px",
-                    background: "rgba(255,255,255,0.02)",
-                    border: "1px solid rgba(255,255,255,0.04)",
-                    borderRadius: 8,
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 9,
-                      color: "#5a5a7a",
-                      fontFamily: "'JetBrains Mono', monospace",
-                      letterSpacing: "0.1em",
-                      textTransform: "uppercase",
-                      marginBottom: 4,
-                    }}
-                  >
-                    {key.replace(/([A-Z])/g, " $1").trim()}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      color: "#ccc",
-                      fontFamily: "'DM Sans', sans-serif",
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    {val}
-                  </div>
+                <div key={key} style={{ padding: "10px 12px", background: "#f9fafb", border: "1px solid #f3f4f6", borderRadius: 8 }}>
+                  <div style={{
+                    fontSize: 9, color: "#9ca3af", fontFamily: "var(--mono)",
+                    letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 3,
+                  }}>{key.replace(/([A-Z])/g, " $1").trim()}</div>
+                  <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.4 }}>{val}</div>
                 </div>
               ))}
             </div>
@@ -359,50 +193,15 @@ function StockCard({ pick, expanded, onToggle }) {
         </div>
       )}
 
-      <div
-        style={{
-          padding: "8px 24px",
-          textAlign: "center",
-          color: "#3a3a5a",
-          fontSize: 11,
-          fontFamily: "'JetBrains Mono', monospace",
-          borderTop: "1px solid rgba(255,255,255,0.03)",
-        }}
-      >
-        {expanded ? "▲ COLLAPSE" : "▼ EXPAND THESIS + SUPPLY CHAIN + VALUATION"}
+      <div style={{
+        padding: "8px 22px", textAlign: "center", color: "#9ca3af", fontSize: 11,
+        fontFamily: "var(--mono)", borderTop: "1px solid #f3f4f6", background: "#fafafa",
+      }}>
+        {expanded ? "▲ Collapse" : "▼ Expand thesis + valuation"}
       </div>
     </div>
   );
 }
-
-function LoadingSpinner() {
-  return (
-    <div style={{ textAlign: "center", padding: 60 }}>
-      <div
-        style={{
-          width: 32,
-          height: 32,
-          border: "2px solid #1a1a2e",
-          borderTop: "2px solid #ff3b3b",
-          borderRadius: "50%",
-          animation: "spin 1s linear infinite",
-          margin: "0 auto 16px",
-        }}
-      />
-      <p
-        style={{
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: 12,
-          color: "#4a4a6a",
-        }}
-      >
-        Loading chokepoint data...
-      </p>
-    </div>
-  );
-}
-
-// ── Main App ──
 
 export default function App() {
   const [picks, setPicks] = useState([]);
@@ -415,415 +214,174 @@ export default function App() {
   const [marketFilter, setMarketFilter] = useState("all");
   const [view, setView] = useState("cards");
 
-  // Fetch picks from Supabase on load
   useEffect(() => {
     async function fetchPicks() {
       try {
         const { data, error: dbError } = await supabase
-          .from("chokepoint_picks")
-          .select("*")
-          .eq("is_active", true)
-          .order("date_found", { ascending: false })
-          .limit(50);
-
+          .from("chokepoint_picks").select("*")
+          .eq("is_active", true).order("date_found", { ascending: false }).limit(50);
         if (dbError) throw dbError;
-
-        // Transform snake_case DB columns to camelCase for the UI
-        const transformed = (data || []).map((row) => ({
-          ticker: row.ticker,
-          name: row.name,
-          theme: row.theme,
-          layer: row.layer,
-          market: row.market,
-          capLabel: row.cap_label,
-          marketCap: row.market_cap,
-          chokeScore: row.choke_score,
-          thesis: row.thesis,
-          supplyChain: row.supply_chain || DEFAULT_SUPPLY_CHAIN,
-          valuation: row.valuation || DEFAULT_VALUATION,
-          conviction: row.conviction,
-          dateFound: row.date_found,
-        }));
-
-        setPicks(transformed);
-      } catch (err) {
-        console.error("Failed to fetch picks:", err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
+        setPicks((data || []).map((r) => ({
+          ticker: r.ticker, name: r.name, theme: r.theme, layer: r.layer, market: r.market,
+          capLabel: r.cap_label, marketCap: r.market_cap, chokeScore: r.choke_score,
+          thesis: r.thesis, supplyChain: r.supply_chain || DEFAULT_SUPPLY_CHAIN,
+          valuation: r.valuation || DEFAULT_VALUATION, conviction: r.conviction, dateFound: r.date_found,
+        })));
+      } catch (err) { setError(err.message); } finally { setLoading(false); }
     }
-
     fetchPicks();
   }, []);
 
-  const capMatch = (pick) => {
+  const capMatch = (p) => {
     if (capFilter === "all") return true;
-    const mcStr = (pick.marketCap || "").replace("$", "").replace("B", "").replace("M", "");
-    const mc = (pick.marketCap || "").includes("M")
-      ? parseFloat(mcStr) / 1000
-      : parseFloat(mcStr);
+    const s = (p.marketCap || "").replace("$","").replace("B","").replace("M","");
+    const mc = (p.marketCap || "").includes("M") ? parseFloat(s)/1000 : parseFloat(s);
     if (isNaN(mc)) return true;
-    switch (capFilter) {
-      case "nano": return mc < 0.3;
-      case "micro": return mc >= 0.3 && mc < 2;
-      case "small": return mc >= 2 && mc < 10;
-      case "mid": return mc >= 10 && mc < 50;
-      case "large": return mc >= 50;
-      default: return true;
-    }
+    return capFilter === "nano" ? mc < 0.3 : capFilter === "micro" ? mc >= 0.3 && mc < 2
+      : capFilter === "small" ? mc >= 2 && mc < 10 : capFilter === "mid" ? mc >= 10 && mc < 50
+      : capFilter === "large" ? mc >= 50 : true;
   };
 
-  const filtered = picks.filter(
-    (p) =>
-      (themeFilter === "all" || p.theme === themeFilter) &&
-      (layerFilter === "all" || p.layer === layerFilter) &&
-      (marketFilter === "all" || p.market === marketFilter) &&
-      capMatch(p)
+  const filtered = picks.filter((p) =>
+    (themeFilter === "all" || p.theme === themeFilter) &&
+    (layerFilter === "all" || p.layer === layerFilter) &&
+    (marketFilter === "all" || p.market === marketFilter) && capMatch(p)
   );
 
+  const selectStyle = (val) => ({
+    background: "#fff", border: "1px solid #e5e7eb", color: val === "all" ? "#9ca3af" : "#374151",
+    padding: "6px 28px 6px 10px", borderRadius: 6, fontFamily: "var(--mono)", fontSize: 11,
+    outline: "none", cursor: "pointer", WebkitAppearance: "none", appearance: "none",
+    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`,
+    backgroundRepeat: "no-repeat", backgroundPosition: "right 8px center",
+  });
+
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#06060f",
-        color: "#e0e0e0",
-        fontFamily: "'DM Sans', sans-serif",
-      }}
-    >
+    <div style={{ minHeight: "100vh", background: "#f8f9fa", fontFamily: "'DM Sans', sans-serif" }}>
       <style>{`
-        @keyframes spin { to { transform: rotate(360deg) } }
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+        :root { --mono: 'JetBrains Mono', monospace; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-track { background: #06060f; }
-        ::-webkit-scrollbar-thumb { background: #1a1a2e; border-radius: 2px; }
-        select option { background: #0a0a1a; color: #ccc; }
-        body { background: #06060f; }
+        body { background: #f8f9fa; }
+        @keyframes spin { to { transform: rotate(360deg) } }
       `}</style>
 
-      <div style={{ maxWidth: 960, margin: "0 auto", padding: "32px 20px" }}>
-        {/* Header */}
-        <div style={{ marginBottom: 32 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 8,
-                background: "linear-gradient(135deg, #ff3b3b, #cc0000)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 18,
-              }}
-            >
-              ⛓
-            </div>
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: "36px 20px" }}>
+        <div style={{ marginBottom: 32, borderBottom: "1px solid #e5e7eb", paddingBottom: 24 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 6 }}>
+            <div style={{
+              width: 38, height: 38, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center",
+              background: "linear-gradient(135deg, #dc2626, #991b1b)", fontSize: 18, color: "#fff",
+            }}>⛓</div>
             <div>
-              <h1
-                style={{
-                  fontFamily: "'Space Mono', monospace",
-                  fontSize: 24,
-                  fontWeight: 700,
-                  color: "#fff",
-                  letterSpacing: "0.04em",
-                  lineHeight: 1.1,
-                }}
-              >
+              <h1 style={{ fontFamily: "'Space Mono', monospace", fontSize: 22, fontWeight: 700, color: "#111827" }}>
                 CHOKEPOINT SCANNER
               </h1>
-              <p
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 10,
-                  color: "#ff6b6b",
-                  letterSpacing: "0.15em",
-                  textTransform: "uppercase",
-                  marginTop: 2,
-                }}
-              >
-                HIDDEN BOTTLENECKS · FOUND BEFORE WALL STREET
+              <p style={{ fontFamily: "var(--mono)", fontSize: 10.5, color: "#dc2626", letterSpacing: "0.12em", textTransform: "uppercase", marginTop: 2 }}>
+                Hidden bottlenecks · Found before Wall Street
               </p>
             </div>
           </div>
-          <p
-            style={{
-              color: "#4a4a6a",
-              fontSize: 13,
-              lineHeight: 1.6,
-              marginTop: 12,
-              maxWidth: 700,
-            }}
-          >
-            Maps trillion-dollar supply chains and finds the chokepoint companies
-            everyone depends on — but nobody talks about. Updated daily with AI analysis.
+          <p style={{ color: "#6b7280", fontSize: 13.5, lineHeight: 1.6, marginTop: 10, maxWidth: 640 }}>
+            Maps trillion-dollar supply chains and surfaces the chokepoint companies everyone depends on — but nobody talks about. Updated daily.
           </p>
         </div>
 
-        {/* Filters */}
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            marginBottom: 24,
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 10,
-              color: "#3a3a5a",
-              letterSpacing: "0.1em",
-              marginRight: 4,
-            }}
-          >
-            FILTERS:
-          </span>
-
+        <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: "#9ca3af", letterSpacing: "0.08em", marginRight: 2 }}>FILTERS:</span>
           {[
             { val: themeFilter, set: setThemeFilter, opts: THEMES },
             { val: layerFilter, set: setLayerFilter, opts: SUPPLY_LAYERS },
             { val: capFilter, set: setCapFilter, opts: CAP_RANGES },
             { val: marketFilter, set: setMarketFilter, opts: MARKETS },
           ].map((f, i) => (
-            <select
-              key={i}
-              value={f.val}
-              onChange={(e) => f.set(e.target.value)}
-              style={{
-                background: "#0a0a1a",
-                border: "1px solid rgba(255,255,255,0.08)",
-                color: f.val === "all" ? "#5a5a7a" : "#ccc",
-                padding: "6px 10px",
-                borderRadius: 6,
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 11,
-                outline: "none",
-                cursor: "pointer",
-              }}
-            >
-              {f.opts.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.icon ? `${o.icon} ` : ""}
-                  {o.label}
-                </option>
-              ))}
+            <select key={i} value={f.val} onChange={(e) => f.set(e.target.value)} style={selectStyle(f.val)}>
+              {f.opts.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
           ))}
-
           <div style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
             {["cards", "table"].map((v) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                style={{
-                  background: view === v ? "rgba(255,59,59,0.15)" : "transparent",
-                  border: `1px solid ${
-                    view === v ? "rgba(255,59,59,0.3)" : "rgba(255,255,255,0.06)"
-                  }`,
-                  color: view === v ? "#ff6b6b" : "#4a4a6a",
-                  padding: "4px 10px",
-                  borderRadius: 4,
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 10,
-                  cursor: "pointer",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                {v}
-              </button>
+              <button key={v} onClick={() => setView(v)} style={{
+                background: view === v ? "#111827" : "#fff", color: view === v ? "#fff" : "#9ca3af",
+                border: `1px solid ${view === v ? "#111827" : "#e5e7eb"}`,
+                padding: "5px 12px", borderRadius: 6, fontFamily: "var(--mono)", fontSize: 10,
+                cursor: "pointer", textTransform: "uppercase",
+              }}>{v}</button>
             ))}
           </div>
         </div>
 
-        {/* Results count */}
-        {!loading && (
-          <div
-            style={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 11,
-              color: "#3a3a5a",
-              marginBottom: 16,
-              letterSpacing: "0.05em",
-            }}
-          >
-            {filtered.length} CHOKEPOINT{filtered.length !== 1 ? "S" : ""} FOUND
+        {!loading && <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#9ca3af", marginBottom: 14 }}>
+          {filtered.length} chokepoint{filtered.length !== 1 ? "s" : ""} found
+        </div>}
+
+        {loading && (
+          <div style={{ textAlign: "center", padding: 80 }}>
+            <div style={{ width: 28, height: 28, border: "2.5px solid #e5e7eb", borderTop: "2.5px solid #dc2626", borderRadius: "50%", animation: "spin 0.8s linear infinite", margin: "0 auto 14px" }} />
+            <p style={{ fontFamily: "var(--mono)", fontSize: 12, color: "#9ca3af" }}>Loading...</p>
           </div>
         )}
 
-        {/* Loading state */}
-        {loading && <LoadingSpinner />}
-
-        {/* Error state */}
         {error && (
-          <div
-            style={{
-              textAlign: "center",
-              padding: 40,
-              color: "#ff6b6b",
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 13,
-              background: "rgba(255,59,59,0.05)",
-              borderRadius: 12,
-              border: "1px solid rgba(255,59,59,0.1)",
-            }}
-          >
-            Failed to load picks: {error}
-            <br />
-            <span style={{ color: "#4a4a6a", fontSize: 11 }}>
-              Check your Supabase connection settings
-            </span>
+          <div style={{ padding: 28, color: "#991b1b", fontFamily: "var(--mono)", fontSize: 13, background: "#fef2f2", borderRadius: 10, border: "1px solid #fecaca", textAlign: "center" }}>
+            Failed to load: {error}
           </div>
         )}
 
-        {/* Cards View */}
         {!loading && view === "cards" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {filtered.map((pick, i) => (
-              <StockCard
-                key={pick.ticker + i}
-                pick={pick}
+              <StockCard key={pick.ticker + i} pick={pick}
                 expanded={expanded === pick.ticker + i}
-                onToggle={() =>
-                  setExpanded(expanded === pick.ticker + i ? null : pick.ticker + i)
-                }
-              />
+                onToggle={() => setExpanded(expanded === pick.ticker + i ? null : pick.ticker + i)} />
             ))}
           </div>
         )}
 
-        {/* Table View */}
         {!loading && view === "table" && (
-          <div style={{ overflowX: "auto" }}>
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: 12,
-              }}
-            >
+          <div style={{ overflowX: "auto", background: "#fff", borderRadius: 10, border: "1px solid #e5e7eb" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--mono)", fontSize: 12 }}>
               <thead>
-                <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-                  {["Ticker", "Theme", "Layer", "Mkt Cap", "Choke", "Conv.", "Market"].map(
-                    (h) => (
-                      <th
-                        key={h}
-                        style={{
-                          textAlign: "left",
-                          padding: "10px 12px",
-                          color: "#4a4a6a",
-                          fontSize: 10,
-                          letterSpacing: "0.1em",
-                          textTransform: "uppercase",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {h}
-                      </th>
-                    )
-                  )}
+                <tr style={{ borderBottom: "1px solid #e5e7eb" }}>
+                  {["Ticker","Theme","Layer","Cap","Choke","Conv.","Date"].map((h) => (
+                    <th key={h} style={{ textAlign: "left", padding: "11px 14px", color: "#9ca3af", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", fontWeight: 600, background: "#fafafa" }}>{h}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((p, i) => (
-                  <tr
-                    key={p.ticker + i}
-                    onClick={() => {
-                      setView("cards");
-                      setExpanded(p.ticker + i);
-                    }}
-                    style={{
-                      borderBottom: "1px solid rgba(255,255,255,0.03)",
-                      cursor: "pointer",
-                      transition: "background 0.2s",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.background = "rgba(255,59,59,0.04)")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.background = "transparent")
-                    }
-                  >
-                    <td style={{ padding: "10px 12px", color: "#fff", fontWeight: 600 }}>
-                      ${p.ticker}
-                    </td>
-                    <td style={{ padding: "10px 12px", color: "#6a6a8a" }}>{p.theme}</td>
-                    <td style={{ padding: "10px 12px", color: "#6a6a8a" }}>{p.layer}</td>
-                    <td style={{ padding: "10px 12px", color: "#aaa" }}>{p.marketCap}</td>
-                    <td style={{ padding: "10px 12px" }}>
-                      <ChokeBar score={p.chokeScore || 0} />
-                    </td>
-                    <td
-                      style={{
-                        padding: "10px 12px",
-                        color:
-                          p.conviction === "HIGH"
-                            ? "#4ade80"
-                            : p.conviction === "MEDIUM"
-                            ? "#ffd000"
-                            : "#ff8c00",
-                        fontSize: 10,
-                      }}
-                    >
-                      {p.conviction}
-                    </td>
-                    <td
-                      style={{
-                        padding: "10px 12px",
-                        color: "#6a6a8a",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {p.market}
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((p, i) => {
+                  const conv = convictionStyle(p.conviction);
+                  return (
+                    <tr key={p.ticker + i} onClick={() => { setView("cards"); setExpanded(p.ticker + i); }}
+                      style={{ borderBottom: "1px solid #f3f4f6", cursor: "pointer" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f9fafb")}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "#fff")}>
+                      <td style={{ padding: "11px 14px", color: "#111827", fontWeight: 600 }}>${p.ticker}</td>
+                      <td style={{ padding: "11px 14px", color: "#6b7280" }}>{p.theme}</td>
+                      <td style={{ padding: "11px 14px", color: "#6b7280" }}>{p.layer}</td>
+                      <td style={{ padding: "11px 14px", color: "#374151" }}>{p.marketCap}</td>
+                      <td style={{ padding: "11px 14px" }}><ChokeBar score={p.chokeScore || 0} /></td>
+                      <td style={{ padding: "11px 14px" }}>
+                        <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 4, background: conv.bg, color: conv.text, border: `1px solid ${conv.border}` }}>{p.conviction}</span>
+                      </td>
+                      <td style={{ padding: "11px 14px", color: "#9ca3af" }}>{p.dateFound}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
 
         {!loading && filtered.length === 0 && !error && (
-          <div
-            style={{
-              textAlign: "center",
-              padding: 60,
-              color: "#3a3a5a",
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 13,
-            }}
-          >
-            No chokepoints match your filters. Try broadening your search.
+          <div style={{ textAlign: "center", padding: 60, color: "#9ca3af", fontFamily: "var(--mono)", fontSize: 13 }}>
+            No chokepoints match your filters.
           </div>
         )}
 
-        {/* Footer */}
-        <div
-          style={{
-            marginTop: 40,
-            padding: "20px 0",
-            borderTop: "1px solid rgba(255,255,255,0.04)",
-            textAlign: "center",
-          }}
-        >
-          <p
-            style={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 10,
-              color: "#2a2a4a",
-              letterSpacing: "0.05em",
-              lineHeight: 1.8,
-            }}
-          >
-            ⚠ FOR EDUCATIONAL PURPOSES ONLY · NOT FINANCIAL ADVICE · ALWAYS DO
-            YOUR OWN RESEARCH
-            <br />
-            AI-generated analysis may contain errors · Verify all data
-            independently before making investment decisions
+        <div style={{ marginTop: 40, padding: "20px 0", borderTop: "1px solid #e5e7eb", textAlign: "center" }}>
+          <p style={{ fontFamily: "var(--mono)", fontSize: 10, color: "#d1d5db", lineHeight: 1.8 }}>
+            For educational purposes only · Not financial advice · Always do your own research
           </p>
         </div>
       </div>
